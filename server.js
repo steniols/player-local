@@ -863,7 +863,9 @@ async function stream(req, res, abs, t, audioIdx) {
   ff.stderr.on('data', d => { errLog = (errLog + d).slice(-2000); });
   ff.on('error', e => { console.error('[stream]', e.message); res.destroy(); });
   ff.on('close', code => { if (code && !res.destroyed && errLog) console.warn('[stream] ffmpeg:', errLog.trim()); });
-  res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' });
+  // Accept-Ranges: none — o stream é gerado ao vivo; sem isso o navegador fecha a conexão quando tem
+  // bastante vídeo carregado e depois pede "continue do byte X", que não dá para atender (o vídeo trava).
+  res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store', 'Accept-Ranges': 'none' });
   ff.stdout.pipe(res);
   const kill = () => { if (ff.exitCode === null) ff.kill('SIGKILL'); };
   req.on('close', kill);

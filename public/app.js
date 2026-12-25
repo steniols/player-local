@@ -651,8 +651,18 @@ async function playerView(id) {
   }
 
   /* ---- eventos do vídeo */
-  video.addEventListener('playing', () => { pl.classList.remove('loading'); S.recover = 0; });
-  video.addEventListener('waiting', () => pl.classList.add('loading'));
+  // vigia de travamento: carregando há mais de 8s no meio do vídeo → reconecta o stream no ponto atual
+  let stallTimer = 0;
+  video.addEventListener('playing', () => { pl.classList.remove('loading'); S.recover = 0; clearTimeout(stallTimer); });
+  video.addEventListener('waiting', () => {
+    pl.classList.add('loading');
+    clearTimeout(stallTimer);
+    stallTimer = setTimeout(() => {
+      if (destroyed || S.pending != null || S.userPaused || !S.loaded || video.readyState >= 3) return;
+      toast('Reconectando…');
+      seekTo(absTime(), true);
+    }, 8000);
+  });
   video.addEventListener('play', () => { bplay.innerHTML = ICON.pause; showOv(false); });
   video.addEventListener('pause', () => { bplay.innerHTML = ICON.play; if (!destroyed) { showOv(false); save(); } });
   video.addEventListener('ended', () => {
@@ -792,7 +802,7 @@ async function playerView(id) {
       save(true);
       cancelAnimationFrame(S.raf);
       clearInterval(S.saveTimer); clearInterval(S.cdTimer);
-      clearTimeout(S.hideTimer); clearTimeout(S.toastTimer); clearTimeout(nudgeTimer);
+      clearTimeout(S.hideTimer); clearTimeout(S.toastTimer); clearTimeout(nudgeTimer); clearTimeout(stallTimer);
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', onHide);
       video.pause();
